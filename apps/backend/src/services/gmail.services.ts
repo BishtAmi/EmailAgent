@@ -13,9 +13,12 @@ export async function fetchUnreadEmails() {
   const emails = [];
 
   for (const message of messages) {
+    const gmailId = message.id;
+    if (!gmailId) continue;
+
     const details = await gmail.users.messages.get({
       userId: 'me',
-      id: message.id!,
+      id: gmailId,
     });
 
     const payload = details.data.payload;
@@ -28,10 +31,10 @@ export async function fetchUnreadEmails() {
     const sender =
       headers.find((h) => h.name === 'From')?.value || '';
 
-    const body = extractEmailBody(payload);
+    const body = payload ? extractEmailBody(payload) : '';
 
     emails.push({
-      gmailId: message.id,
+      gmailId,
       sender,
       subject,
       body,

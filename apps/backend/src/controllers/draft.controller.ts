@@ -26,6 +26,18 @@ export async function approveDraft(
     });
   }
 
+  if (draft.sent) return res.json({ success: true });
+
+  // Claim delivery before contacting Gmail. A timeout can mean Gmail accepted
+  // the message, so an approved but unsent row needs manual reconciliation.
+  const claim = await prisma.draft.updateMany({
+    where: { id: draft.id, approved: false, sent: false },
+    data: { approved: true },
+  });
+  if (!claim.count) {
+    return res.status(409).json({ error: 'Delivery in progress or awaiting verification' });
+  }
+
   const sender = draft.email.sender;
 
   const emailMatch =
@@ -45,7 +57,6 @@ export async function approveDraft(
       id: id as string,
     },
     data: {
-      approved: true,
       sent: true,
     },
   });

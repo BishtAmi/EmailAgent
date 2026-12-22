@@ -107,7 +107,10 @@ http://localhost:5000
 
 ## Sync Emails
 
-Fetch unread emails from Gmail and process them.
+Fetch unread emails from Gmail. Only the first sync to insert a Gmail message ID processes it.
+The backend saves a draft only when its exact text passed safety validation for that email.
+Invalid model output or an unvalidated save request sends the email to `needs_human_review`.
+Use `GET /emails` to find these messages. A process crash can leave a `pending` row that subsequent syncs skip.
 
 ```http
 POST /emails/sync
@@ -139,7 +142,9 @@ curl http://localhost:5000/emails
 
 ## Approve Draft
 
-Approves and sends draft email.
+Approves and sends the draft. Repeating approval after a successful send returns success without resending.
+HTTP 409 means delivery is in progress or requires verification. If `approved` stays true and `sent` stays false,
+check Gmail Sent before taking further action. A timeout can occur after Gmail accepts the message.
 
 ```http
 POST /drafts/:id/approve
@@ -164,6 +169,12 @@ npx prisma migrate deploy
 ---
 
 # Development Notes
+
+## Tests and Agent Traces
+
+Run `npm test` from `apps/backend/` to compile TypeScript and run the Node.js tests with mocked services.
+Filter JSON logs by `traceId` to follow one run. The `email.started` event includes the database ID.
+Tool events record names and steps without logging email bodies or draft text.
 
 ## Rebuild Containers
 

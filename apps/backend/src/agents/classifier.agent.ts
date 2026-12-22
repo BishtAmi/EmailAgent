@@ -1,3 +1,4 @@
+import { classification, parseJson } from './validation';
 import type OpenAI from 'openai';
 import { openai } from '../config/openai';
 
@@ -45,6 +46,7 @@ Return JSON only, with keys "category" and "confidence".
       response_format: { type: 'json_object' },
     });
 
-    return JSON.parse(response.choices[0].message.content!);
+    const content = response.choices[0]?.message?.content;
+    return classification.parse(parseJson(content));
   }
 }
