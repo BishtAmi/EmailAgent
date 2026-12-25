@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 
 import { prisma } from '../config/db';
 
-import { sendEmail } from '../services/gmail.services';
+import { isGmailRejection, sendEmail } from '../services/gmail.services';
 
 export async function approveDraft(
   req: Request,
@@ -46,11 +46,17 @@ export async function approveDraft(
   const to =
     emailMatch?.[1] || sender;
 
-  await sendEmail(
-    to,
-    `Re: ${draft.email.subject}`,
-    draft.content
-  );
+  try {
+    await sendEmail(to, `Re: ${draft.email.subject}`, draft.content);
+  } catch (error) {
+    if (isGmailRejection(error)) {
+      await prisma.draft.updateMany({
+        where: { id: draft.id, approved: true, sent: false },
+        data: { approved: false },
+      });
+    }
+    throw error;
+  }
 
   await prisma.draft.update({
     where: {

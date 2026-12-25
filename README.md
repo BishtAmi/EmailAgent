@@ -143,6 +143,8 @@ curl http://localhost:5000/emails
 ## Approve Draft
 
 Approves and sends the draft. Repeating approval after a successful send returns success without resending.
+If Gmail explicitly rejects the request (HTTP 400, 401, 403, 404, 413 or 429), the draft returns to
+pending approval. Resolve the error before approving again.
 HTTP 409 means delivery is in progress or requires verification. If `approved` stays true and `sent` stays false,
 check Gmail Sent before taking further action. A timeout can occur after Gmail accepts the message.
 

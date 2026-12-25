@@ -112,3 +112,50 @@ for (const timeout of [false, true]) {
     assert.equal(draft.sent, !timeout);
   });
 }
+
+test('send separates headers and body with CRLF before base64url encoding', async t => {
+  const { sendEmail } = require('../dist/services/gmail.services');
+  const send = t.mock.fn();
+  stubServices(t, { send });
+  await sendEmail('alice@example.com', 'Re: Question', 'Hello');
+  const { requestBody } = send.mock.calls[0].arguments[0];
+  assert.equal(Buffer.from(requestBody.raw, 'base64url').toString(),
+    'To: alice@example.com\r\nSubject: Re: Question\r\n\r\nHello');
+});
+
+for (const [status, retryable] of [[400, true], [403, true], [429, true], [408, false], [503, false]]) {
+  test('approval after Gmail HTTP ' + status, async t => {
+    const error = Object.assign(new Error('Send failed'), { response: { status } });
+    const send = t.mock.fn(async () => {});
+    send.mock.mockImplementationOnce(async () => { throw error; });
+    stubServices(t, { send });
+    const draft = {
+      id: 'draft-1', approved: false, sent: false, content: 'Hello',
+      email: { sender: 'alice@example.com', subject: 'Question' },
+    };
+    db.prisma.draft = {
+      findUnique: async () => ({ ...draft }),
+      updateMany: async ({ where, data }) => {
+        assert.deepEqual(where, { id: draft.id, approved: !data.approved, sent: false });
+        if (draft.approved !== where.approved || draft.sent) return { count: 0 };
+        Object.assign(draft, data);
+        return { count: 1 };
+      },
+      update: async ({ data }) => Object.assign(draft, data),
+    };
+    const res = {
+      code: 200,
+      status(code) { this.code = code; return this; },
+      json() { return this.code; },
+    };
+    const approve = () => approveDraft({ params: { id: draft.id } }, res);
+    await assert.rejects(approve(), err => err === error);
+    assert.equal(draft.approved, !retryable);
+    assert.equal(draft.sent, false);
+    assert.equal(send.mock.callCount(), 1);
+    await approve();
+    assert.equal(res.code, retryable ? 200 : 409);
+    assert.equal(send.mock.callCount(), retryable ? 2 : 1);
+    assert.equal(draft.sent, retryable);
+  });
+}

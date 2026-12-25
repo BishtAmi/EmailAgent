@@ -44,6 +44,12 @@ export async function fetchUnreadEmails() {
   return emails;
 }
 
+export function isGmailRejection(error: unknown): boolean {
+  const status = (error as { response?: { status?: unknown } } | null)?.response?.status;
+  // Only release delivery for explicit rejections. Timeouts and 5xx are ambiguous.
+  return typeof status === 'number' && [400, 401, 403, 404, 413, 429].includes(status);
+}
+
 export async function sendEmail(
   to: string,
   subject: string,
@@ -54,13 +60,9 @@ export async function sendEmail(
     `Subject: ${subject}`,
     '',
     content,
-  ].join('\\n');
+  ].join('\r\n');
 
-const encodedMessage = Buffer.from(message)
-  .toString('base64')
-  .replace(/\+/g, '-')
-  .replace(/\//g, '_')
-  .replace(/=+$/, '');
+  const encodedMessage = Buffer.from(message).toString('base64url');
 
   await gmail.users.messages.send({
     userId: 'me',
