@@ -18,7 +18,7 @@ export async function syncEmails(
     const exists =
       await prisma.email.findUnique({
         where: {
-          gmailId: email.gmailId || '',
+          gmailId: email.gmailId,
         },
       });
 

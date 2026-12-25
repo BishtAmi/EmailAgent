@@ -1,3 +1,4 @@
+import { safetyVerdict, parseJson } from './validation';
 import type OpenAI from 'openai';
 import { openai } from '../config/openai';
 
@@ -56,6 +57,7 @@ ${input.draft}
       response_format: { type: 'json_object' },
     });
 
-    return JSON.parse(response.choices[0].message.content!);
+    const content = response.choices[0]?.message?.content;
+    return safetyVerdict.parse(parseJson(content));
   }
 }

@@ -1,3 +1,4 @@
+import { nonBlank } from './validation';
 import type OpenAI from 'openai';
 import { openai } from '../config/openai';
 
@@ -32,7 +33,7 @@ export const DRAFT_TOOL: OpenAI.Chat.ChatCompletionTool = {
 };
 
 export class DraftAgent {
-  async run(input: { email: string; context?: any; instructions?: string }) {
+  async run(input: { email: string; context?: Record<string, unknown>; instructions?: string }) {
     const response = await openai.chat.completions.create({
       model: 'gpt-4.1-mini',
       messages: [
@@ -56,6 +57,7 @@ ${JSON.stringify(input.context || {})}
       ],
     });
 
-    return response.choices[0].message.content || '';
+    const content = response.choices[0]?.message?.content;
+    return nonBlank.parse(content);
   }
 }
